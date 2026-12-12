@@ -1,0 +1,164 @@
+//! "New Memory Note" entries on the desktop and folder-background right-click menus.
+//! Written under HKEY_CURRENT_USER only, so no administrator rights are needed.
+//! On Windows 11 these appear under "Show more options" (the classic menu).
+
+use crate::error::AppResult;
+use std::path::Path;
+
+pub const MENU_TEXT: &str = "New Memory Note";
+pub const DESKTOP_KEY: &str = r"Software\Classes\DesktopBackground\Shell\MemoryNotes";
+pub const FOLDER_KEY: &str = r"Software\Classes\Directory\Background\shell\MemoryNotes";
+
+/// One registry value: key path under HKCU, value name ("" = default) and text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegValue {
+    pub key: String,
+    pub name: &'static str,
+    pub data: String,
+}
+
+/// Every value that makes up both menu entries, for the given program path.
+pub fn entries(exe: &Path) -> Vec<RegValue> {
+    let exe = exe.display().to_string();
+    let icon = format!("\"{exe}\",0");
+    let mut out = Vec::new();
+    for (key, cmd) in [
+        (DESKTOP_KEY, format!("\"{exe}\" --new-note --desktop")),
+        (FOLDER_KEY, format!("\"{exe}\" --new-note \"%V\"")),
+    ] {
+        out.push(RegValue {
+            key: key.into(),
+            name: "",
+            data: MENU_TEXT.into(),
+        });
+        out.push(RegValue {
+            key: key.into(),
+            name: "MUIVerb",
+            data: MENU_TEXT.into(),
+        });
+        out.push(RegValue {
+            key: key.into(),
+            name: "Icon",
+            data: icon.clone(),
+        });
+        out.push(RegValue {
+            key: format!(r"{key}\command"),
+            name: "",
+            data: cmd,
+        });
+    }
+    out
+}
+
+#[cfg(windows)]
+mod imp {
+    use super::*;
+    use crate::error::AppError;
+    use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+    use windows::Win32::System::Registry::{
+        HKEY_CURRENT_USER, REG_SZ, RegDeleteTreeW, RegSetKeyValueW,
+    };
+    use windows::core::{HSTRING, PCWSTR};
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn register(exe: &Path) -> AppResult<()> {
+        for v in entries(exe) {
+            let key = HSTRING::from(v.key.as_str());
+            let name = HSTRING::from(v.name);
+            let data = wide(&v.data);
+            // SAFETY: all pointers refer to live, NUL-terminated UTF-16 buffers.
+            let rc = unsafe {
+                RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    &key,
+                    &name,
+                    REG_SZ.0,
+                    Some(data.as_ptr().cast()),
+                    (data.len() * 2) as u32,
+                )
+            };
+            rc.ok()
+                .map_err(|e| AppError::Registry(format!("{}: {}", v.key, e.message())))?;
+        }
+        Ok(())
+    }
+
+    pub fn unregister() -> AppResult<()> {
+        for key in [DESKTOP_KEY, FOLDER_KEY] {
+            let k = HSTRING::from(key);
+            // SAFETY: HSTRING stays alive for the call.
+            let rc = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(k.as_ptr())) };
+            if rc.is_err() && rc != ERROR_FILE_NOT_FOUND {
+                return Err(AppError::Registry(format!(
+                    "{key}: {}",
+                    rc.to_hresult().message()
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use super::*;
+    pub fn register(_exe: &Path) -> AppResult<()> {
+        Ok(())
+    }
+    pub fn unregister() -> AppResult<()> {
+        Ok(())
+    }
+}
+
+pub use imp::{register, unregister};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn commands_quote_the_program_and_folder() {
+        let exe = PathBuf::from(r"C:\Program Files\Memory Notes\MemoryNotes.exe");
+        let e = entries(&exe);
+        let desk = e
+            .iter()
+            .find(|v| v.key == format!(r"{DESKTOP_KEY}\command"))
+            .unwrap();
+        assert_eq!(
+            desk.data,
+            r#""C:\Program Files\Memory Notes\MemoryNotes.exe" --new-note --desktop"#
+        );
+        let folder = e
+            .iter()
+            .find(|v| v.key == format!(r"{FOLDER_KEY}\command"))
+            .unwrap();
+        assert_eq!(
+            folder.data,
+            r#""C:\Program Files\Memory Notes\MemoryNotes.exe" --new-note "%V""#
+        );
+    }
+
+    #[test]
+    fn both_entries_have_text_and_icon() {
+        let e = entries(Path::new(r"C:\a.exe"));
+        assert_eq!(e.len(), 8);
+        for key in [DESKTOP_KEY, FOLDER_KEY] {
+            assert!(
+                e.iter()
+                    .any(|v| v.key == key && v.name == "MUIVerb" && v.data == MENU_TEXT)
+            );
+            assert!(e.iter().any(|v| v.key == key && v.name == "Icon"));
+        }
+    }
+
+    #[test]
+    fn keys_are_under_current_user_classes() {
+        assert!(DESKTOP_KEY.starts_with(r"Software\Classes\"));
+        assert!(FOLDER_KEY.starts_with(r"Software\Classes\"));
+        assert!(DESKTOP_KEY.ends_with("MemoryNotes") && FOLDER_KEY.ends_with("MemoryNotes"));
+    }
+}

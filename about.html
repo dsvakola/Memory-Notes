@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About Memory Notes</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/about.ts"></script>
+  </head>
+  <body class="about">
+    <main class="about-body">
+      <img id="logo" class="about-logo" src="/logo.png" alt="Vidyasagar Academy" />
+      <h1 class="about-name">Memory Notes</h1>
+      <p class="about-version" id="version">Version</p>
+      <p class="about-tag">Offline sticky notes for the desktop and Explorer folders.</p>
+      <dl class="about-facts">
+        <dt>Developed by</dt>
+        <dd id="developers"></dd>
+        <dt>For</dt>
+        <dd>Vidyasagar Academy</dd>
+        <dt>Website</dt>
+        <dd><a href="#" id="lnk-web" data-status="Open the Vidyasagar Academy software page"></a></dd>
+        <dt>Email</dt>
+        <dd><a href="#" id="lnk-mail" data-status="Write to Vidyasagar Academy"></a></dd>
+        <dt>License</dt>
+        <dd id="license"></dd>
+      </dl>
+      <button class="btn primary about-ok" id="btn-ok" data-status="Close this window (Esc)">OK</button>
+    </main>
+    <footer id="status"></footer>
+  </body>
+</html>

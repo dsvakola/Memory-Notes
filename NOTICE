@@ -1,0 +1,19 @@
+Memory Notes
+Copyright (C) 2026 Vidyasagar Academy
+
+Developed by Prof. Dattaraj S. Vidyasagar & Prof. Yash D. Vidyasagar,
+for Vidyasagar Academy.
+Website: https://vsa.edu.in/software/
+Email:   softinquiry@vsa.edu.in
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License, version 3 only
+(GPL-3.0-only), as published by the Free Software Foundation. See LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.
+
+Third-party components (each under its own license, MIT and/or Apache-2.0):
+Tauri, tauri-plugin-single-instance, tauri-plugin-autostart,
+tauri-plugin-opener, serde, serde_json, thiserror, windows-rs, Vite, TypeScript.
